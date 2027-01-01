@@ -470,7 +470,7 @@ Cmd.,Sub cmd.,Data,Description
 27,00,see p. 14,Read the Scope waveform data
 27,10,00 or 01,Send/read the Scope ON/OFF status
 27,11,00 or 01,"Send/read the Scope wave data output (00=OFF, 01=ON)"
-27,12,00 or 01,Send/read the Scope Center frequency setting
+27,12,00 or 01,"Send/read the Main or Sub scope setting (00=Main, 01=Sub). The READ may NAK on this radio (bench 2026-11-23) - previously mislabelled 'Scope Center frequency setting' by a parser merge; see IC-7610_verification_report.md"
 27,14,See p. 24,Send/read the Scope Center mode or Fixed mode
 27,15,See p. 24,Send/read the Span setting in the Center mode Scope
 27,16,See p. 24,Send/read the Edge number setting in the Fixed mode Scope

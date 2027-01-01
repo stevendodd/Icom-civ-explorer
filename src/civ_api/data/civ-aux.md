@@ -155,29 +155,12 @@ once; radio-specific differences are called out in sub-tables.
 - `FF` stops sending CW messages.
 - `^` is used to transmit a string of characters with no inter-character space.
 
-**Radio-specific additional characters (IC-7610/7760):**
-
-| Character | ASCII Code |
-|-----------|------------|
-| `!` | `21` |
-| `#` | `23` |
-| `$` | `24` |
-| `%` | `25` |
-| `&` | `26` |
-| `\` | `5C` |
-| `` ` `` | `60` |
-| `^` | `5E` |
-| `*` | `2A` |
-| `;` | `3B` |
-| `<` | `3C` |
-| `>` | `3E` |
-| `[` | `5B` |
-| `]` | `5D` |
-| `{` | `7B` |
-| `}` | `7D` |
-| `\|` | `7C` |
-| `_` | `5F` |
-| `~` | `7E` |
+> **One charset for every radio.** Command `17` carries the identical table above
+> on all seven radios — there is no IC-7610/7760 superset. The `!` `#` `$` `%` `&`
+> `*` `;` `<` `>` `[` `]` `{` `}` `|` `\` `_` `~` specials (and backtick, `60`) belong
+> to the **`1A 00` memory-name character table**, not to command `17`; the `^` in the
+> table above is command `17`'s no-inter-character-space marker, not one of those
+> literal specials. Do not add them to a command `17` send.
 
 ---
 
@@ -187,18 +170,41 @@ once; radio-specific differences are called out in sub-tables.
 
 | Mode | Data Range | Steps |
 |------|------------|-------|
-| SSB/CW/RTTY | 0 ~ 9 | 50 ~ 500 Hz (50 Hz) |
-| SSB/CW | 10 ~ 40 | 600 Hz ~ 3.6 kHz (100 Hz) |
+| SSB/CW/RTTY(/PSK) | 0 ~ 9 | 50 ~ 500 Hz (50 Hz) |
+| SSB/CW(/PSK) | 10 ~ 40 | 600 Hz ~ 3.6 kHz (100 Hz) |
 | RTTY | 10 ~ 31 | 600 ~ 2.7 kHz (100 Hz) |
 | AM | 0 ~ 49 | 200 Hz ~ 10.0 kHz (200 Hz) |
 
-> The IC-7300 MK2 uses `1A 03` with the same ranges but adds PSK mode (same as RTTY).
+> **The data byte holds the DECIMAL value in its nibbles** (decimal-digit
+> encoding: byte `0x28` = digits "28" = code 28), **NOT plain binary.**
+> Hardware-proven on an IC-7610 on 2026-10-30: SET `1A 03` data `0x34` was ACKed
+> (FB) and set the width to 3000 Hz — binary `0x34` = 52 lies outside every row
+> of the table — and reads replied `0x40` (3600 Hz, max width) and `0x28`
+> (2400 Hz, FIL2 default).
+>
+> The row arithmetic above is identical in the IC-9700 (p. 16), IC-7610 (p. 12)
+> and IC-7300 MK2 (p. 19) manuals. PSK rows exist only on the IC-7610/IC-7760
+> (mode bytes `12`/`13`); the IC-7300 MK2 manual contains **no** PSK modes — do
+> not copy PSK rows onto the MK2. No FM/FM-D/DV/DD row exists on any radio —
+> those widths are fixed per FIL and must never be decoded from `1A 03`.
 
 ---
 
 ## AGC Time Constant Settings
 
-**Command:** `1A 04` (IC-9700/705/7100), `16 12` (IC-7300/7300 MK2/7610/7760)
+**Command:** `16 12` — AGC preset (`01`=FAST, `02`=MID, `03`=SLOW), identical on
+all seven radios. The IC-7610/7760 insert a band byte: `16 12 29 XX`.
+
+| Data | Preset |
+|------|--------|
+| `01` | FAST |
+| `02` | MID |
+| `03` | SLOW |
+
+**Related register:** `1A 04` — the *selected* AGC time constant (all seven radios;
+the IC-7610/7760 insert the `29` band byte). This is a different setting from the
+`16 12` preset above: `1A 04` carries the continuous time constant below, not the
+three-value FAST/MID/SLOW preset.
 
 | Data | SSB/CW/RTTY (sec.) | AM (sec.) |
 |------|---------------------|-----------|
@@ -217,15 +223,35 @@ once; radio-specific differences are called out in sub-tables.
 | `12` | 5.0 | 7.0 |
 | `13` | 6.0 | 8.0 |
 
-> **IC-7300/7300 MK2/7610/7760:** AGC is sent via `16 12` (sub-command of `16*`),
-> with values `01`=FAST, `02`=MID, `03`=SLOW (simplified 3-value enum, not the full table).
-> The full 14-value table above applies to the IC-9700, IC-705, and IC-7100 via `1A 04`.
+> The 14-value table is the `1A 04` register (`00` ~ `13`), printed in full by the
+> IC-7100/IC-7300 manuals; the other manuals page-reference the same table. Every
+> one of the seven radios carries it, so `1A 04` is never the FAST/MID/SLOW preset —
+> use `16 12` above for that.
 
 ---
 
 ## SSB/SSB-DATA Transmission Passband Width Settings
 
-**Command:** `1A 05 0017` ~ `1A 05 0020`
+The SSB TX bandwidth is a `1A 05` SET-register whose sub-command differs by model.
+Each radio stores a wide / mid / narrow value per preset, plus a separate SSB-D row:
+
+| Radio | Wide | Mid | Narrow | SSB-D |
+|-------|------|-----|--------|-------|
+| IC-9700 | `1A 05 0017` | `1A 05 0018` | `1A 05 0019` | `1A 05 0020` |
+| IC-705 | `1A 05 0019` | `1A 05 0020` | `1A 05 0021` | `1A 05 0022` |
+| IC-7100 | `1A 05 0074` | `1A 05 0075` | `1A 05 0076` | — (no SSB-D mode) |
+| IC-7300 | `1A 05 0014` | `1A 05 0015` | `1A 05 0016` | `1A 05 0196` |
+| IC-7300 MK2 | `1A 05 0014` | `1A 05 0015` | `1A 05 0016` | `1A 05 0017` |
+| IC-7610 | `1A 05 0015` | `1A 05 0016` | `1A 05 0017` | `1A 05 0296` |
+| IC-7760 | `1A 05 0015` | `1A 05 0016` | `1A 05 0017` | `1A 05 0018` |
+
+> The edge tables below belong to the **IC-7100's** `1A 05 0074`/`0075`/`0076` rows
+> (that manual prints the edge values in-line; the others page-reference the same
+> table). The register numbers are NOT fleet-wide: `0074`-`0076` is the IC-7100
+> only, and a blanket `0017`-`0020` citation is wrong on most radios — on the
+> IC-7610/7760 `0017` is the TBW *narrow* row and `0018`-`0021` are the AM/FM TX
+> tone levels, and on the IC-7300 MK2 `0017` is its SSB-D row. Only on the IC-9700
+> does `0017`-`0020` genuinely span SSB wide/mid/narrow plus SSB-D.
 
 **Higher Edge:**
 
@@ -315,6 +341,26 @@ once; radio-specific differences are called out in sub-tables.
 | `08` | M8 |
 
 Bytes 2-71: Text data.
+
+**Reply layout (read):** `FE FE [from] [to] 1A 02 [channel] [text...] FD` — the
+channel byte is at `reply[6:7]` and the text at `reply[7:-1]` (plain ASCII, not BCD).
+An empty channel replies with the channel byte and no text bytes, so the shortest
+well-formed reply is 8 bytes.
+
+**Character set (memory):** `0`-`9`, `A`-`Z`, space, `/ ? , . @`, plus `^` (send the
+following run with no inter-character space) and `*` (the contest-number counter,
+stepped by `KEYER 001 > Present Number`). Save normalizes to uppercase — the radio
+displays memory text that way and CW is caseless. Up to 70 characters.
+
+> Multiple channels can hold the same contest number, and a single channel can hold
+> several at once (IC-7300 MK2 manual, cmd `1A 02`).
+
+**Send (play):** no CI-V command plays back a stored memory. Read the channel
+(`1A 02`), then send the text with command `17` (up to 30 characters per send).
+`17 FF` stops a send in progress.
+
+**Voice TX memory (T1-T8):** command `28`, data `00`=Stop, `01`-`08`=T1-T8.
+Transmit-only — the manuals document no read for it.
 
 ---
 
@@ -545,10 +591,14 @@ are `11 <code>` — the code is data, there is no sub-command).
 | IC-7100 | `00`=OFF, `12`=12 dB |
 | IC-7300 | `00`=OFF, `20`=20 dB |
 | IC-7300 MK2 | `00`=OFF, `20`=20 dB |
-| IC-7610 | `00`=OFF, `03`-`45` (3-45 dB, 3 dB steps, 16 values) |
-| IC-7760 | `00`=OFF, `03`-`45` (3-45 dB, 3 dB steps, 16 values) |
+| IC-7610 | `00`=OFF, `03`-`45` (3-45 dB, 3 dB steps, 15 steps) |
+| IC-7760 | `00`=OFF, `03`-`45` (3-45 dB, 3 dB steps, 15 steps) |
+
+> The `03`-`45` codes are decimal-digit values, not hex magnitudes: `03`=3 dB,
+> `12`=12 dB, `45`=45 dB.
 
 > Corrected 2026-10-17: an earlier version listed the IC-9700/705/7100 frames
-> as `0F 11`, conflating the `0F 11` (Set DUP–) sub-command with command `11`.
+> as `0F 11`, conflating the `0F 11` (Set DUP– operation, sub-command `11` of the
+> `0F` split/DUP/RPS group) with the top-level command `11`.
 > Verified against both manuals' summary-table block headers (`11*` starts a
 > new command block; `10*` similarly opens the tuning-step command `10`).
