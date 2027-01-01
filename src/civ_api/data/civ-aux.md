@@ -591,8 +591,8 @@ are `11 <code>` — the code is data, there is no sub-command).
 | IC-7100 | `00`=OFF, `12`=12 dB |
 | IC-7300 | `00`=OFF, `20`=20 dB |
 | IC-7300 MK2 | `00`=OFF, `20`=20 dB |
-| IC-7610 | `00`=OFF, `03`-`45` (3-45 dB, 3 dB steps, 15 steps) |
-| IC-7760 | `00`=OFF, `03`-`45` (3-45 dB, 3 dB steps, 15 steps) |
+| IC-7610 | `00`=OFF, `03`-`45` (3-45 dB, 3 dB steps, **16 values**: OFF + 15 steps) |
+| IC-7760 | `00`=OFF, `03`-`45` (3-45 dB, 3 dB steps, **16 values**: OFF + 15 steps) |
 
 > The `03`-`45` codes are decimal-digit values, not hex magnitudes: `03`=3 dB,
 > `12`=12 dB, `45`=45 dB.
